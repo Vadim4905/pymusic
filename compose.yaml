@@ -1,0 +1,86 @@
+services:
+  
+  celery:
+   build: .
+   volumes:
+    - .:/app
+   command: celery -A pymusic worker -l info
+   depends_on:
+      rabbitmq3:
+        condition: service_healthy
+        restart: true
+      redis:
+        condition: service_started
+   develop:
+    watch:
+      - action: restart
+        path: "./track_scraping/tasks.py"
+
+  flower:
+    build: .
+    command: celery -A pymusic flower
+    volumes:
+      - .:/app
+    ports:
+      - 5557:5555
+    depends_on:
+      - celery
+      - db
+
+
+  rabbitmq3:
+    image: rabbitmq:3-management-alpine
+    ports:
+      - 5672:5672
+      - 15672:15672
+    healthcheck:
+      test: ["CMD", "rabbitmqctl", "status"]
+      interval: 10s
+      timeout: 10s
+      retries: 5
+
+  redis:
+   image: "redis:alpine"
+   ports:
+     - "6379:6379"
+
+
+  db:
+   image: postgres:17
+   environment:
+     POSTGRES_DB: ${DATABASE_NAME}
+     POSTGRES_USER: ${DATABASE_USERNAME}
+     POSTGRES_PASSWORD: ${DATABASE_PASSWORD}
+   ports:
+     - "5432:5432"
+   volumes:
+     - postgres_data:/var/lib/postgresql/data
+   env_file:
+     - .env
+  
+
+ 
+  django-web:
+   build: .
+   volumes:
+      - .:/app
+   ports:
+     - "8000:8000"
+   depends_on:
+     - db
+   environment:
+     DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY}
+     DEBUG: ${DEBUG}
+     DJANGO_LOGLEVEL: ${DJANGO_LOGLEVEL}
+     DJANGO_ALLOWED_HOSTS: ${DJANGO_ALLOWED_HOSTS}
+     DATABASE_ENGINE: ${DATABASE_ENGINE}
+     DATABASE_NAME: ${DATABASE_NAME}
+     DATABASE_USERNAME: ${DATABASE_USERNAME}
+ 
+     DATABASE_PASSWORD: ${DATABASE_PASSWORD}
+     DATABASE_HOST: ${DATABASE_HOST}
+     DATABASE_PORT: ${DATABASE_PORT}
+   env_file:
+     - .env
+volumes:
+   postgres_data:

@@ -1,5 +1,6 @@
 {% extends "base.html"%}
 
+{% load static %}
 {% load group_check %}
 
 {% block title %}Artists{% endblock %}
@@ -21,7 +22,9 @@
 
     <div class="col">
       <div class="card" style="width: 18rem;">
-          <img src="{{artist.photo.url}}" class="card-img-top" alt="...">
+
+          
+          <img src="{% if artist.photo %}{{artist.photo.url}} {% else %} {% static 'default.webp' %}  {% endif %}" class="card-img-top" alt="...">
           <a href="{% url 'artist-detail' artist.pk %}" ></a>
           <div class="card-body">
             <p class="card-text"><a href="{% url 'artist-detail' artist.pk %}" >{{artist.name}}</a></p>

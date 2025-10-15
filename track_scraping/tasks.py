@@ -21,74 +21,7 @@ from asgiref.sync import async_to_sync
 
 
 
-def worker(self,video_url):
-    options = {
-            'format': 'bestaudio/best',
-            'outtmpl':f'tracks/%(title)s.%(ext)s',  
-            'extractaudio': True,
-            'audioformat': 'mp3',
-            # 'proxy': 'http://43.167.164.59:13001',
-            # 'progress_hooks': [my_hook],
-        }
-    with ydlp.YoutubeDL(options) as ydl:
-        info_dict = ydl.extract_info(video_url, download=True)
-        video_title = info_dict.get('title', None)
-        ext =  info_dict.get('ext', None)
-        filename = ydl.prepare_filename(info_dict)
 
-
-@shared_task(bind=True)
-def my_long_task(self, total):
-
-    # for i in range(total):
-    #     sleep(0.1)
-    #     self.update_state(state='PROGRESS', meta={'progress': 100 * i / total})
-
-
-    ytmusic = YTMusic()  
-    search_results = ytmusic.search('twenty one pilots', filter='artists')
-
-    artist = ytmusic.get_artist(search_results[0]['browseId'])
-
-    albums_id = artist['albums']['browseId']
-    if albums_id is None:
-        artist_albums = artist['albums']['results']
-    else:
-        params = artist['albums']['params']
-        artist_albums = ytmusic.get_artist_albums(albums_id,params)
-
-
-    urls = []
-
-    artist_albums = [ytmusic.get_album(album['browseId']) for album in artist_albums]
-    for album in artist_albums:
-        tracks = album['tracks']
-        for track in tracks:
-            video_id = track['videoId']                 
-            track_name = track['title']
-            urls.append(f"https://www.youtube.com/watch?v={video_id}")    
-            
-    task_args = [(self,url) for url in urls]
-    with ThreadPoolExecutor(max_workers=25) as executor:
-        futures = {executor.submit(worker, *args): args for args in task_args}
-        for index, future in enumerate(futures):
-            initial_args = futures[future]
-            try:
-                future.result()
-                # index += 1
-                # result = self.AsyncResult(self.request.id)
-                # result.backend.store_result(
-                #     task_id=self.request.id,
-                #     result={'progress':index},
-                #     state='PROGRESS',
-                # )
-                self.update_state(state='PROGRESS', meta={'progress': 100 * index / len(futures)})
-                print(index)
-            except Exception as e:
-                print(e)
-
- 
-    return 'Task completed'
 
 
 
@@ -164,90 +97,118 @@ def execute_tasks(self,task_args,max_workers=25,max_retries=3,current_retry=0):
 
 @shared_task(bind=True)
 def scrape_artist(self,artist_name):
-    # channel_layer = get_channel_layer()
-    # task_id = self.request.id
-    # for i in range(1, 201):  # Simulating a long-running task
-    #     sleep(0.1)  # Simulate CPU load
-    #     asyncio.run(channel_layer.group_send(
-    #         task_id,
-    #         {"state":'PROGRESS',"type": "send_progress", "progress": i/200*100, 'info': f"{i} of 200 downloaded"}
-    #     ))
-    
-        
-    with requests.Session() as session:
-        ytmusic = YTMusic()  
-        search_results = ytmusic.search(artist_name, filter='artists')
-
-        artist = ytmusic.get_artist(search_results[0]['browseId'])
-        artist_name = artist['name']
-        artist_description = artist['description']
-
-        if artist['thumbnails']:
-            artist_photo_url = artist['thumbnails'][0]['url']   
-            photo = ContentFile(session.get(url=artist_photo_url).content)
-        else:
-            photo = None
-
-        albums_id = artist['albums']['browseId']
-        if albums_id is None:
-            artist_albums = artist['albums']['results']
-        else:
-            params = artist['albums']['params']
-            artist_albums = ytmusic.get_artist_albums(albums_id,params)
-
-        artist_model = Artist(
-                            name=artist_name,
-                            photo=photo,
-                            description=artist_description,
-                            )
-        artist_model.save()
-        artist_model.photo.save(f"{artist_name}.jpg", photo, save=True)
-        
-        initial_tasks  = []
-
-        save_path = tempfile.mkdtemp()
-        artist_albums = [ytmusic.get_album(album['browseId']) for album in artist_albums]
-
-        for album in artist_albums:
-
-            album_photo_url = album['thumbnails'][len(album['thumbnails'])-1]['url']#get the highest resolution
-
-            cover  = ContentFile(session.get(url=album_photo_url).content)
-            
-            description = album.get('description','')
-            if not description:
-                description = ""
-            album_model = Album(
-                                name=album['title'],
-                                artist=artist_model,
-                                cover=cover,
-                                year=album['year'],
-                                duration=album['duration'],
-                                trackCount=album['trackCount'],
-                                duration_seconds=album['duration_seconds'],
-                                description=description,
-                                )
-            album_model.save()
-            album_model.cover.save(f"{album['title']}.jpg", cover, save=True)
-
-        
-            tracks = album['tracks']
-            for track in tracks:
-                video_id = track['videoId']                 
-                track_name = track['title']
-                initial_tasks.append((video_id,artist_model,album_model, track_name,ytmusic,save_path))
-        result = execute_tasks(self,initial_tasks)
-        shutil.rmtree(save_path)
-        
+    try:
         channel_layer = get_channel_layer()
+        task_id = self.request.id
+        total = 100
+        for i in range(1, total+1):  
+            sleep(0.1)  
+            asyncio.run(channel_layer.group_send(
+                task_id,
+                {"state":'PROGRESS',"type": "send_progress", "progress": i/total*100, 'info': f"{i} of {total} downloaded"}
+            ))
+            if i == 100:
+                pass
+                # raise ConnectionAbortedError("Test failure")
+            self.update_state(state='PROGRESS',
+                            meta={"progress": i/total*100, 'info': f"{i} of {total} downloaded"})
+
+
         asyncio.run(channel_layer.group_send(
-            self.request.id,
-            {"state":'SUCCESS',"type": "send_progress", "progress": 100, 'info': "downloaded"}
-        ))
+                task_id,
+                {"state":'SUCCESS',"type": "send_progress", "progress": 100, 'info': "Downloaded"}
+            ))
+        self.update_state(state='SUCCESS',
+                                meta={"progress": 100, 'info': "Downloaded"})
         
-        if result is not None:
-            return result
-        return "Downloaded successfully"
+        return "Success"
+
+        
+        
+        with requests.Session() as session:
+            ytmusic = YTMusic()  
+            search_results = ytmusic.search(artist_name, filter='artists')
+
+            artist = ytmusic.get_artist(search_results[0]['browseId'])
+            artist_name = artist['name']
+            artist_description = artist['description']
+
+            if artist['thumbnails']:
+                artist_photo_url = artist['thumbnails'][0]['url']   
+                photo = ContentFile(session.get(url=artist_photo_url).content)
+            else:
+                photo = None
+
+            albums_id = artist['albums']['browseId']
+            if albums_id is None:
+                artist_albums = artist['albums']['results']
+            else:
+                params = artist['albums']['params']
+                artist_albums = ytmusic.get_artist_albums(albums_id,params)
+
+            artist_model = Artist(
+                                name=artist_name,
+                                photo=photo,
+                                description=artist_description,
+                                )
+            artist_model.save()
+            artist_model.photo.save(f"{artist_name}.jpg", photo, save=True)
+            
+            initial_tasks  = []
+
+            save_path = tempfile.mkdtemp()
+            artist_albums = [ytmusic.get_album(album['browseId']) for album in artist_albums]
+
+            for album in artist_albums:
+
+                album_photo_url = album['thumbnails'][len(album['thumbnails'])-1]['url']#get the highest resolution
+
+                cover  = ContentFile(session.get(url=album_photo_url).content)
+                
+                description = album.get('description','')
+                if not description:
+                    description = ""
+                album_model = Album(
+                                    name=album['title'],
+                                    artist=artist_model,
+                                    cover=cover,
+                                    year=album['year'],
+                                    duration=album['duration'],
+                                    trackCount=album['trackCount'],
+                                    duration_seconds=album['duration_seconds'],
+                                    description=description,
+                                    )
+                album_model.save()
+                album_model.cover.save(f"{album['title']}.jpg", cover, save=True)
+
+            
+                tracks = album['tracks']
+                for track in tracks:
+                    video_id = track['videoId']                 
+                    track_name = track['title']
+                    initial_tasks.append((video_id,artist_model,album_model, track_name,ytmusic,save_path))
+            result = execute_tasks(self,initial_tasks)
+            shutil.rmtree(save_path)
+            
+            channel_layer = get_channel_layer()
+            asyncio.run(channel_layer.group_send(
+                self.request.id,
+                {"state":'SUCCESS',"type": "send_progress", "progress": 100, 'info': "downloaded"}
+            ))
+            
+            if result is not None:
+                return result
+            return "Downloaded successfully"
+        
+    except Exception as exc:
+        print(exc)
+        asyncio.run(channel_layer.group_send(
+                task_id,
+                {"state":'FAILURE',"type": "send_progress", "progress": 100, 'info': "Unexpected error happend please try again later"}
+            ))
+        self.update_state(state='FAILURE',
+                                meta={"progress": 100, 'info': "Unexpected error happend please try again later"})
+        raise self.retry(exc=exc, max_retries=1)
         
 
  

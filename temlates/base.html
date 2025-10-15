@@ -53,7 +53,7 @@ xhr.send();
 
 
 {% if request.user.is_authenticated %}
-fetch("{% url 'user_playlists'  %}")
+<!-- fetch("{% url 'user_playlists'  %}") -->
   .then(response => response.json())
   .then(data => {
     playlist = data;   

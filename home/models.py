@@ -53,7 +53,7 @@ class Music(models.Model):
     track = models.FileField(upload_to='audios')
     lyrics = models.TextField()
     viewCount = models.IntegerField()
-    # publick = publick or private
+    # ispublic = public or private 
     class Meta:
         ordering = ['-viewCount']
     

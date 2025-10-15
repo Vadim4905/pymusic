@@ -8,7 +8,7 @@ from celery.result import AsyncResult
 
 from home.models import Artist,Album,Music
 from home.views import GroupRequiredMixin
-from .tasks import scrape_artist,my_long_task
+from .tasks import scrape_artist
 
 from ytmusicapi import YTMusic
 
@@ -28,32 +28,22 @@ class ArtistScrapeCreateView(GroupRequiredMixin,FormView ):
             raise Http404("Artist wasn't found")
 
         task = scrape_artist.apply_async(args=[artist_name])
-        # task = my_long_task.apply_async(args=[artist_name])
         url = reverse('download-progress',kwargs={'task_id': task.id})
         return redirect(url)
 
 def download_progress(request, task_id):
-    task = AsyncResult(task_id)
+    task = scrape_artist.AsyncResult(task_id)
     task_data ={
         'id': task_id,
         'state': task.state,
         'result': task.result,
     }
+    print(task_data)
     
     return render(request,"track_scraping/download_progress.html",{'task':task_data})
 
-def task_status(request, task_id):
-    task = AsyncResult(task_id)
-    response_data = {
-        'state': task.state,
-        'result': task.result
-    }
-    print(response_data)
-    return JsonResponse(response_data)
 
-def start_task(request):
-    task = my_long_task.delay(100)
-    return render(request,"track_scraping/progress.html",{'task_id':task.id})
+
 
     
 

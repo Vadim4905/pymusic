@@ -23,6 +23,5 @@ class MusicDetailView(generics.RetrieveAPIView):
 class UserPlaylistsView(APIView):
     def get(self, request,  format=None):
         playlists = models.Playlist.objects.filter(user=self.request.user)
-        print(playlists)
         serializer = PlaylistSerializer(playlists, many=True)
         return Response(serializer.data, status=status.HTTP_200_OK)

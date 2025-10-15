@@ -22,12 +22,13 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 # See https://docs.djangoproject.com/en/4.2/howto/deployment/checklist/
 
 # SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = 'django-insecure-tp$ea(0^-q(fip#qp8sdlfq)=c_o-n8kad^_9rm2m+k8%z$+(e'
+SECRET_KEY = os.environ.get('DJANGO_SECRET_KEY', 'django-insecure-tp$ea(0^-q(fip#qp8sdlfq)=c_o-n8kad^_9rm2m+k8%z$+(e')
+
 
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = True
+DEBUG = os.environ.get('DEBUG', 'True')
 
-ALLOWED_HOSTS = ['*']
+ALLOWED_HOSTS = os.environ.get("DJANGO_ALLOWED_HOSTS","127.0.0.1").split(",")
 X_FRAME_OPTIONS = '*'
 
 
@@ -44,8 +45,7 @@ INSTALLED_APPS = [
     #third parties
     'rest_framework',
     'braces',
-    'django_celery_results',
-    'celery_progress',
+    # 'django_celery_results',
     'celery',
     'crispy_forms',
     'crispy_bootstrap4',
@@ -92,11 +92,17 @@ ASGI_APPLICATION = 'pymusic.asgi.application'
 # https://docs.djangoproject.com/en/4.2/ref/settings/#databases
 
 DATABASES = {
-    'default': {
-        'ENGINE': 'django.db.backends.sqlite3',
-        'NAME': BASE_DIR / 'db.sqlite3',
-    }
-}
+     'default': {
+         'ENGINE': 'django.db.backends.{}'.format(
+             os.getenv('DATABASE_ENGINE', 'sqlite3')
+         ),
+         'NAME': os.getenv('DATABASE_NAME', BASE_DIR / 'db.sqlite3'),
+         'USER': os.getenv('DATABASE_USERNAME', 'myprojectuser'),
+         'PASSWORD': os.getenv('DATABASE_PASSWORD', 'password'),
+         'HOST': os.getenv('DATABASE_HOST', '127.0.0.1'),
+         'PORT': os.getenv('DATABASE_PORT', 5432),
+     }
+ }
 
 
 # Password validation
@@ -147,7 +153,6 @@ MEDIA_URL = '/media/'
 MEDIA_ROOT = os.path.join(BASE_DIR, 'media/')
 
 LOGIN_REDIRECT_URL = '/'
-
 LOGOUT_REDIRECT_URL= '/'
 
 CRISPY_TEMPLATE_PACK = 'bootstrap4'
@@ -163,23 +168,24 @@ REST_FRAMEWORK = {
 }
 
 
-CSRF_TRUSTED_ORIGINS = ['https://75ec3f63-dfeb-4186-ad01-2bdb6f58c8e9-00-1tkwr35yyr6eo.janeway.replit.dev']
+# CSRF_TRUSTED_ORIGINS = ['*']
 
 REDIS_URL='redis://0.0.0.0:6379/'
 REDIS_HOST='127.0.0.1'
 REDIS_PORT=6379
 REDIS_DB=0
 
-CELERY_BROKER_URL = 'redis://localhost:6379/0'
+# CELERY_BROKER_URL = 'redis://localhost:6379/0'
+CELERY_BROKER_URL = 'amqp://guest:guest@rabbitmq3:5672/'
 CELERY_ACCEPT_CONTENT = ['json']
 CELERY_TASK_SERIALIZER = 'json'
-CELERY_RESULT_BACKEND = 'django-db'
+CELERY_RESULT_BACKEND = 'redis://redis:6379/'
 
 CHANNEL_LAYERS = {
     "default": {
         "BACKEND": "channels_redis.core.RedisChannelLayer",
         "CONFIG": {
-            "hosts": [("127.0.0.1", 6379)],
+            "hosts": [("redis", 6379)],
         },
     },
 }

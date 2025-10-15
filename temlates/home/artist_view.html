@@ -1,6 +1,7 @@
 {% extends "base.html"%}
 
 {% load group_check %}
+{% load static %}
 
 {% block title %}Artist {{artist.name}}{% endblock %}
 
@@ -26,7 +27,8 @@
     <div class="col">
 
       <div class="card" style="width: 18rem;">
-        <img src="{{album.cover.url}}" class="card-img-top" alt="...">
+        
+        <img src=" {% if album.cover %} {{album.cover.url}} {% else %} {% static 'default.webp' %}  {% endif %}" class="card-img-top" alt="...">
         <a href="{% url 'album-detail' album.pk %}" ></a>
         <div class="card-body">
           <p class="card-text"><a href="{% url 'album-detail' album.pk %}" >{{album.name}}</a></p>
