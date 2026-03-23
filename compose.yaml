@@ -3,7 +3,8 @@ services:
   celery:
    build: .
    volumes:
-    - .:/app
+    - .:/app:rw
+    - media:/app/media:rw
    command: celery -A pymusic worker -l info
    depends_on:
       rabbitmq3:
@@ -20,7 +21,8 @@ services:
     build: .
     command: celery -A pymusic flower
     volumes:
-      - .:/app
+      - .:/app:rw
+      - media:/app/media:rw
     ports:
       - 5557:5555
     depends_on:
@@ -30,6 +32,8 @@ services:
 
   rabbitmq3:
     image: rabbitmq:3-management-alpine
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
     ports:
       - 5672:5672
       - 15672:15672
@@ -61,26 +65,18 @@ services:
 
  
   django-web:
-   build: .
-   volumes:
-      - .:/app
-   ports:
-     - "8000:8000"
-   depends_on:
-     - db
-   environment:
-     DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY}
-     DEBUG: ${DEBUG}
-     DJANGO_LOGLEVEL: ${DJANGO_LOGLEVEL}
-     DJANGO_ALLOWED_HOSTS: ${DJANGO_ALLOWED_HOSTS}
-     DATABASE_ENGINE: ${DATABASE_ENGINE}
-     DATABASE_NAME: ${DATABASE_NAME}
-     DATABASE_USERNAME: ${DATABASE_USERNAME}
- 
-     DATABASE_PASSWORD: ${DATABASE_PASSWORD}
-     DATABASE_HOST: ${DATABASE_HOST}
-     DATABASE_PORT: ${DATABASE_PORT}
-   env_file:
-     - .env
+    build: .
+    volumes:
+      - .:/app:rw
+      - media:/app/media:rw
+    ports:
+      - "8000:8000"
+    depends_on:
+      - db
+    env_file:
+      - .env
+
 volumes:
-   postgres_data:
+  postgres_data:
+  media:
+  rabbitmq_data:
